@@ -127,7 +127,7 @@ def run_tryon(person: bytes, garment: bytes, variant: str, provider: ImageProvid
         result.model = response.model or result.model
         result.input_tokens = response.input_tokens
         result.model_note = response.note
-        result.cost_usd = estimate_image_cost(settings, response.input_tokens, response.images_billed)
+        result.cost_usd = 0.0 if settings.is_mock else estimate_image_cost(settings, response.input_tokens, response.images_billed)
     except TryOnError as err:
         result.attempts = getattr(err, "attempts", result.attempts)
         result.error_kind, result.error_detail, result.user_message = err.kind, err.detail, err.user_message
@@ -153,7 +153,7 @@ def run_video(tryon_image: bytes, provider: VideoProvider, settings: Settings,
             settings.max_attempts, sleep)
         result.ok = True
         result.video, result.mime, result.seconds = response.video, response.mime, response.seconds
-        result.cost_usd = round(response.seconds * settings.price_video_per_second, 4)
+        result.cost_usd = 0.0 if settings.is_mock else round(response.seconds * settings.price_video_per_second, 4)
     except TryOnError as err:
         result.attempts = getattr(err, "attempts", result.attempts)
         result.error_kind, result.error_detail, result.user_message = err.kind, err.detail, err.user_message

@@ -33,9 +33,15 @@ needs Vertex. Using Vertex for both keeps one account and one bill. The code als
   improve its products; it logs them for a limited, unstated period only to detect Prohibited Use Policy
   violations; data may be stored transiently or cached in any country. The image-generation pricing table
   confirms "Used to improve our products: No" for the paid tier. Gemini image models have no free tier.
-- **Vertex AI**: covered by the Google Cloud terms and Data Processing Addendum. **To verify** in the Cloud
-  console / docs: the abuse-monitoring log retention period, and whether the project should request
-  zero data retention for prompt logging.
+- **Vertex AI / Agent Platform**: Google states it does not train or fine-tune managed models on customer
+  data without permission. Its policy for Google models outside the Frontier/Advanced AI categories
+  allows flagged prompts to be retained for abuse review for **up to 90 days**, including review by
+  authorized staff. No account-specific logging exemption has been verified for this course project.
+- **Caching**: supported Gemini models cache data by default for up to 24 hours. With a global endpoint,
+  requests and cached data can be served from any region. The project's actual cache configuration has
+  **not yet been checked**; this project does not claim zero retention or US-only processing.
+- No grounding, Interactions API storage, explicit cache creation or request-response logging is
+  requested by this code. Project-level settings can still affect provider retention.
 - **This app**: processes photos in memory, writes nothing to disk, keeps no session state. Clear in the
   page removes everything the app holds. Evaluation images are stored only in `private/` (git-ignored) and
   are deleted by **2027-01-10** (30 days after submission).
@@ -44,15 +50,25 @@ needs Vertex. Using Vertex for both keeps one account and one bill. The code als
 
 ## Decision
 Identifiable photos are uploaded only after the "To verify" items are checked and recorded here.
-Until then, use only non-identifying samples (e.g. your own photo with the face cropped out, or licensed
-stock images). Record the date and what was checked:
+Until then, use only object-only smoke tests or clearly synthetic people. Face cropping alone does not
+guarantee anonymity, and a stock license alone does not establish consent for external model processing.
+Record the date and what was checked:
 
 | Date | Checked by | Item | Result |
 |---|---|---|---|
-| | | Vertex AI abuse-logging retention | |
-| | | Billing budget alert set | |
+| 2026-12-08 | Codex, official Google docs | Published abuse-logging policy | Up to 90 days for flagged prompts; account exemption unverified |
+| 2026-12-08 | Codex, Cloud console | Agent Platform API | Enabled; account remains on free trial |
+| 2026-12-08 | Codex | Course testing budget | US$5 total authorized; no live call yet; no Cloud budget alert configured |
+| Pending | | Project cache configuration and logging exemption | Must be checked before identifiable uploads |
+
+The evaluation runner reserves funds for every allowed attempt, including failed calls, and stops before
+starting a pair it cannot cover. This is a conservative local estimate, **not a Cloud billing hard cap**.
+Its limit covers one run, not other scripts or repeated runs; maintain a shared testing ledger. A Cloud
+budget alert is a notification, not a spending stop. Do not run the live web demo unattended.
 
 ## Sources
+- Google data governance: https://docs.cloud.google.com/gemini/platform/resources/zero-data-retention
+- Google abuse monitoring: https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/abuse-monitoring
 - Gemini API pricing: https://ai.google.dev/gemini-api/docs/pricing
 - Gemini API terms: https://ai.google.dev/gemini-api/terms
 - Nano Banana image generation: https://ai.google.dev/gemini-api/docs/image-generation

@@ -8,7 +8,8 @@ appearance, plus completion rate, time and cost. The original proposal is in
 [`docs/proposal.md`](docs/proposal.md).
 
 > **Status (2026-12-08):** prototype, failure handling, privacy controls and evaluation tooling are written
-> and pass 46 offline tests in mock mode. **They have not yet been run against the live Google API, and no
+> and pass 60 offline tests on Windows. The Cloud model API is enabled; local authentication is pending.
+> **They have not yet been run against the live Google API, and no
 > experimental results exist yet.** Results will be added under `results/` only after real runs.
 
 ## How it works
@@ -31,23 +32,31 @@ python -m pytest -q             # offline tests
 ```
 
 ### Switch to the real model (Vertex AI)
-1. In Google Cloud: create or pick a project, enable billing, enable the **Vertex AI API**, and set a
-   **budget alert** (e.g. $10).
+1. In Google Cloud: use the course project and enable the **Agent Platform API** (formerly Vertex AI).
+   This course has a **US$5 total testing limit**; use existing trial credit without upgrading the account.
 2. Install the gcloud CLI and run `gcloud auth application-default login`.
 3. In `.env`: `VTO_BACKEND=vertex` and `GOOGLE_CLOUD_PROJECT=<your project id>`.
 4. Check access with no photo of anyone: `python -m scripts.smoke_test` (≈$0.07; add `--video` to also
    test Veo, ≈$0.32 more). It saves a generated t-shirt to `private/smoke/`, usable as a garment image.
 5. Complete the "To verify" items in [`docs/provider.md`](docs/provider.md) before uploading identifiable photos.
 
-Estimated cost: about $0.07 per image and $0.32 per 4-second video. A 20-pair, 2-variant evaluation is
-about $3 (budget guard: `--max-cost`).
+Indicative cost: about $0.07 per image and $0.32 per 4-second video. Actual billing may include
+failed, retried or additional output tokens. `--max-cost` reserves $0.20 per allowed attempt by default,
+including failures, and stops before starting an unaffordable pair. It is a per-run guard, not a Cloud
+billing cap. The shared $5 allowance also covers smoke tests and videos; see
+[`docs/validation.md`](docs/validation.md). A 20-pair run may stop early under this conservative guard.
+
+Windows: create a virtual environment with `python -m venv .venv`, install with
+`.\.venv\Scripts\python.exe -m pip install -r requirements.txt`, then use that Python executable
+instead of `python` in the commands below. Run the server with
+`.\.venv\Scripts\python.exe -m uvicorn app.server:app --host 127.0.0.1 --port 8000`.
 
 ## Evaluation workflow
 
 ```bash
 # 1. put 15–20 pairs in private/eval/ (git-ignored), see docs/test-set.md
 python -m evaluation.run_eval --manifest private/eval/manifest.csv \
-    --variants baseline improved_prompt --max-cost 5
+    --variants baseline improved_prompt --max-cost 4
 # 2. hide which variant made which image
 python -m evaluation.make_blind_sheet private/eval/runs/<run_id>
 # 3. open private/eval/runs/<run_id>/blind/rating.html, score, Export CSV (ideally a 2nd rater too)
@@ -57,6 +66,8 @@ python -m evaluation.analyze private/eval/runs/<run_id> \
 ```
 
 Every request is logged, including failures, so completion rates reflect all results.
+Each run also records input hashes and completion/budget-stop status. Reports reject missing,
+out-of-range, duplicate or unknown blind ratings. Mock reports are explicitly labeled as offline checks.
 
 ## Privacy controls
 - EXIF/GPS and all other metadata are removed before anything is sent.

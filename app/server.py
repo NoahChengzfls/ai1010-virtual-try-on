@@ -75,12 +75,19 @@ def disclosure() -> dict:
             "summary": "Offline mock mode: photos never leave this computer and the output is a placeholder, not a real try-on.",
         }
     where = "Google Cloud Vertex AI" if settings.backend == "vertex" else "Google Gemini API (paid tier)"
+    retention = (
+        "Google may retain flagged prompts for abuse review for up to 90 days. Supported models also "
+        "cache data for up to 24 hours by default; this project's cache settings and logging exemption are unverified. "
+        if settings.backend == "vertex" else
+        "Google retains paid-API prompts and outputs for a limited period to detect abuse. "
+    )
     return {
         "mode": settings.backend,
         "summary": (
             f"Your two photos are sent to {where} ({settings.image_model}) to generate the preview. "
-            "Google does not use paid-API prompts or outputs to train its models, but keeps them for a "
-            "limited time to detect abuse. This app stores nothing on disk; Clear removes it from this page. "
+            "Google does not train its models on this data without permission. "
+            + retention +
+            "This app stores nothing on disk; Clear removes it from this page. "
             "Deleting here does not delete Google's copies. Outputs carry an invisible SynthID watermark. "
             "Only upload photos of yourself or of adults who agreed to this processing."
         ),
