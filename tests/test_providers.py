@@ -192,3 +192,38 @@ def test_veo_requires_vertex():
     with pytest.raises(TryOnError) as e:
         VeoVideoProvider(settings, client=client_with(lambda r: None, settings)).generate(b"i", "p", "n", "9:16")
     assert e.value.kind == "config"
+
+
+def test_user_adc_sends_quota_project():
+    seen = {}
+
+    def handler(request):
+        seen["proj"] = request.headers.get("x-goog-user-project")
+        return httpx.Response(200, json=ok_body())
+
+    GeminiImageProvider(VERTEX, client=client_with(handler)).generate(req())
+    assert seen["proj"] == "proj-123"
+
+
+def test_smoke_test_script(tmp_path, monkeypatch):
+    from scripts import smoke_test
+    import vto.google_api as ga
+
+    def fake_post(self, url, body, timeout=None):
+        if url.endswith(":generateContent"):
+            import io
+            from PIL import Image
+            buf = io.BytesIO()
+            Image.new("RGB", (100, 100), "green").save(buf, format="PNG")
+            return {"candidates": [{"content": {"parts": [{"inlineData": {
+                "mimeType": "image/png", "data": base64.b64encode(buf.getvalue()).decode()}}]}}]}
+        if url.endswith(":predictLongRunning"):
+            return {"name": "op", "done": True, "response": {"videos": [
+                {"bytesBase64Encoded": base64.b64encode(b"MP4").decode(), "mimeType": "video/mp4"}]}}
+        raise AssertionError(url)
+
+    monkeypatch.setattr(ga.GoogleClient, "post", fake_post)
+    monkeypatch.setenv("VTO_BACKEND", "vertex")
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "p")
+    assert smoke_test.main(["--video", "--out", str(tmp_path)]) == 0
+    assert (tmp_path / "garment_green_star.png").exists() and (tmp_path / "garment_green_star.mp4").read_bytes() == b"MP4"

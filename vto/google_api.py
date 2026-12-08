@@ -122,6 +122,9 @@ class GoogleClient:
             headers["x-goog-api-key"] = self.settings.vertex_api_key
         else:
             headers["Authorization"] = f"Bearer {self._token()}"
+            if self.settings.project:
+                # user ADC credentials need a quota project, otherwise Vertex may answer 403
+                headers["x-goog-user-project"] = self.settings.project
         return headers
 
     def post(self, url: str, body: dict, timeout: float | None = None) -> dict:

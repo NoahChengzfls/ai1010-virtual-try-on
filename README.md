@@ -35,8 +35,9 @@ python -m pytest -q             # offline tests
    **budget alert** (e.g. $10).
 2. Install the gcloud CLI and run `gcloud auth application-default login`.
 3. In `.env`: `VTO_BACKEND=vertex` and `GOOGLE_CLOUD_PROJECT=<your project id>`.
-4. Do one test with a non-identifying image first, then complete the "To verify" items in
-   [`docs/provider.md`](docs/provider.md) before uploading identifiable photos.
+4. Check access with no photo of anyone: `python -m scripts.smoke_test` (≈$0.07; add `--video` to also
+   test Veo, ≈$0.32 more). It saves a generated t-shirt to `private/smoke/`, usable as a garment image.
+5. Complete the "To verify" items in [`docs/provider.md`](docs/provider.md) before uploading identifiable photos.
 
 Estimated cost: about $0.07 per image and $0.32 per 4-second video. A 20-pair, 2-variant evaluation is
 about $3 (budget guard: `--max-cost`).
@@ -78,7 +79,7 @@ tests/          offline tests (no network)
 ## Plan (from the project-board submission)
 | Day | Planned | Status |
 |---|---|---|
-| Dec 8 | spec, provider, API access & terms, test images, freeze rubric | spec ✓ provider ✓ terms ✓ (2 items to verify) · API access, test images, rubric freeze: **to do** |
+| Dec 8 | spec, provider, API access & terms, test images, freeze rubric | spec ✓ provider ✓ Cloud project ✓ rubric frozen ✓ · smoke test, test images, 2 terms items: in progress |
 | Dec 9 | interface + workflow, failure handling, baseline results | code ✓ · baseline run: to do |
 | Dec 10 | one improvement, same inputs, compare | code ✓ · run + rating: to do |
 | Dec 11 | verify, limitations, AI-assistance log, report, demo; submit 11:59 p.m. CT | to do |

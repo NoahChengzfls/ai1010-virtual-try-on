@@ -1,10 +1,7 @@
-# Scoring rubric — v1 (DRAFT, freeze before the first evaluation run)
+# Scoring rubric — v1 (FROZEN)
 
-> Status: drafted 2026-12-08. **Freeze it** by changing the line below to "Frozen on <date>" and committing,
-> *before* any evaluation output is generated. After that, do not edit it; if it must change, add a v2 and say
-> in the report which version each result used.
->
-> Frozen on: _not yet_
+> Drafted and frozen on **2026-12-08**, before any evaluation output was generated.
+> Do not edit this version. If it must change, add a v2 and say in the report which version each result used.
 
 Each successful output is scored on four criteria, 1–5, by looking at it **next to the two inputs**. Score
 what you see, not what you expect a variant to do. Raters do not know which workflow made an output
