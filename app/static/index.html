@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virtual Try-On · AI 1010</title>
+<style>
+  :root { --ink:#1d1b18; --muted:#6b655d; --line:#e4ded4; --bg:#faf7f2; --card:#fff; --accent:#8a5a14; --bad:#a3261b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width: 1080px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font: 600 26px/1.2 Georgia, serif; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .notice { background:#fff8ea; border:1px solid #ecd9b0; border-radius:10px; padding:12px 14px; font-size:14px; margin-bottom:20px; }
+  .notice.mock { background:#eef4ff; border-color:#c9d8f5; }
+  .grid { display:grid; grid-template-columns: 1fr 1fr 1.25fr; gap:16px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .card h2 { font-size:13px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:0 0 10px; }
+  .drop { display:flex; align-items:center; justify-content:center; text-align:center; aspect-ratio:3/4;
+          border:2px dashed var(--line); border-radius:10px; color:var(--muted); cursor:pointer; overflow:hidden; background:#fcfbf9; }
+  .drop.over { border-color: var(--accent); }
+  .drop img { width:100%; height:100%; object-fit:contain; }
+  .hint { font-size:12.5px; color:var(--muted); margin:8px 0 0; }
+  .out { aspect-ratio:3/4; border-radius:10px; background:#f3efe8; display:flex; align-items:center; justify-content:center; overflow:hidden; color:var(--muted); }
+  .out img, .out video { width:100%; height:100%; object-fit:contain; }
+  .controls { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:18px 0 0; }
+  select, button { font:inherit; padding:9px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  label.consent { display:flex; gap:8px; align-items:flex-start; font-size:14px; max-width:560px; }
+  .meta { font-size:13px; color:var(--muted); margin-top:8px; min-height:20px; }
+  .err { color:var(--bad); font-size:14px; margin-top:8px; }
+  .row { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .spin { width:28px; height:28px; border:3px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:s 1s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Virtual Try-On</h1>
+  <p class="sub">Upload a front-facing photo and a photo of a top. The preview shows appearance only, not size or fit.</p>
+  <div id="notice" class="notice">Loading…</div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>1 · Person</h2>
+      <div class="drop" id="drop-person" tabindex="0">Click or drop a photo</div>
+      <p class="hint">Clear, front-facing, upper body visible. JPEG, PNG or WebP.</p>
+    </section>
+    <section class="card">
+      <h2>2 · Garment (top)</h2>
+      <div class="drop" id="drop-garment" tabindex="0">Click or drop a photo</div>
+      <p class="hint">Flat-lay or product photo of a single top.</p>
+    </section>
+    <section class="card">
+      <h2>3 · Result</h2>
+      <div class="out" id="out">No result yet</div>
+      <div class="meta" id="meta"></div>
+      <div class="err" id="err"></div>
+      <div class="row">
+        <button id="btn-video" disabled>Make video</button>
+        <a id="dl" download="tryon.png" hidden><button type="button">Download</button></a>
+      </div>
+    </section>
+  </div>
+
+  <div class="controls">
+    <label>Workflow
+      <select id="variant"></select>
+    </label>
+    <button class="primary" id="btn-go" disabled>Generate preview</button>
+    <button id="btn-clear">Clear</button>
+  </div>
+  <div class="controls">
+    <label class="consent"><input type="checkbox" id="consent">
+      <span>These are photos of me, or of an adult who agreed to them being sent to the model provider described above, and I have the right to use the garment image.</span></label>
+  </div>
+  <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
+</main>
+
+<script>
+const state = { person: null, garment: null, result: null, target: null };
+const $ = (id) => document.getElementById(id);
+
+async function loadInfo() {
+  const info = await (await fetch('/api/info')).json();
+  const d = info.disclosure;
+  $('notice').className = 'notice' + (d.mode === 'mock' ? ' mock' : '');
+  $('notice').innerHTML = `<strong>${d.mode === 'mock' ? 'Mock mode' : 'How your photos are handled'}:</strong> ${d.summary}`
+    + (d.video ? ` ${d.video}` : '')
+    + (d.mode === 'mock' ? '' : ` <br><small>Estimated cost: about $${info.estimated_cost_usd.image.toFixed(3)} per image, $${info.estimated_cost_usd.video.toFixed(2)} per ${info.estimated_cost_usd.video_seconds}-second video.</small>`);
+  for (const [name, desc] of Object.entries(info.variants)) {
+    const o = new Option(`${name} — ${desc}`, name);
+    if (name === info.default_variant) o.selected = true;
+    $('variant').add(o);
+  }
+}
+
+function pick(target) { state.target = target; $('file').value = ''; $('file').click(); }
+function readFile(file, target) {
+  if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type)) { showErr('Please choose a JPEG, PNG or WebP image.'); return; }
+  const reader = new FileReader();
+  reader.onload = () => { state[target] = reader.result; $('drop-' + target).innerHTML = `<img alt="${target}" src="${reader.result}">`; refresh(); };
+  reader.readAsDataURL(file);
+}
+for (const t of ['person', 'garment']) {
+  const el = $('drop-' + t);
+  el.onclick = () => pick(t);
+  el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') pick(t); };
+  el.ondragover = (e) => { e.preventDefault(); el.classList.add('over'); };
+  el.ondragleave = () => el.classList.remove('over');
+  el.ondrop = (e) => { e.preventDefault(); el.classList.remove('over'); readFile(e.dataTransfer.files[0], t); };
+}
+$('file').onchange = (e) => readFile(e.target.files[0], state.target);
+$('consent').onchange = refresh;
+
+function refresh() {
+  $('btn-go').disabled = !(state.person && state.garment && $('consent').checked);
+  $('btn-video').disabled = !(state.result && $('consent').checked);
+}
+function showErr(msg) { $('err').textContent = msg || ''; }
+function busy(text) { $('out').innerHTML = `<div style="text-align:center"><div class="spin" style="margin:0 auto 8px"></div>${text}</div>`; }
+
+async function post(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return r.json();
+}
+
+$('btn-go').onclick = async () => {
+  showErr(''); $('meta').textContent = ''; $('dl').hidden = true; state.result = null; refresh();
+  $('btn-go').disabled = true; busy('Generating…');
+  try {
+    const res = await post('/api/tryon', { person: state.person, garment: state.garment, variant: $('variant').value, consent: $('consent').checked });
+    if (res.meta) $('meta').textContent = `${res.meta.model} · ${res.meta.variant} · ${res.meta.latency_s}s · ~$${res.meta.cost_usd.toFixed(3)}` + (res.meta.attempts > 1 ? ` · ${res.meta.attempts} attempts` : '');
+    if (!res.ok) { $('out').textContent = 'No image'; showErr(res.error.message); return; }
+    state.result = res.image;
+    $('out').innerHTML = `<img alt="try-on result" src="${res.image}">`;
+    $('dl').href = res.image; $('dl').hidden = false;
+  } catch (e) { $('out').textContent = 'No image'; showErr('Could not reach the local server.'); }
+  finally { refresh(); }
+};
+
+$('btn-video').onclick = async () => {
+  showErr(''); $('btn-video').disabled = true; busy('Making video (about 1–2 minutes)…');
+  try {
+    const res = await post('/api/video', { image: state.result, consent: $('consent').checked });
+    if (!res.ok) { $('out').innerHTML = `<img alt="try-on result" src="${state.result}">`; showErr(res.error.message); return; }
+    const isVideo = res.video.startsWith('data:video');
+    $('out').innerHTML = isVideo ? `<video src="${res.video}" autoplay loop muted playsinline controls></video>` : `<img alt="animation" src="${res.video}">`;
+    $('meta').textContent = `${res.meta.model} · ${res.meta.latency_s}s · ~$${res.meta.cost_usd.toFixed(2)}`;
+    $('dl').href = res.video; $('dl').download = isVideo ? 'tryon.mp4' : 'tryon.gif';
+  } catch (e) { showErr('Could not reach the local server.'); }
+  finally { refresh(); }
+};
+
+$('btn-clear').onclick = () => {
+  state.person = state.garment = state.result = null;
+  for (const t of ['person', 'garment']) $('drop-' + t).textContent = 'Click or drop a photo';
+  $('out').textContent = 'No result yet'; $('meta').textContent = ''; showErr('');
+  $('dl').hidden = true; $('dl').removeAttribute('href'); $('file').value = '';
+  refresh();
+};
+
+loadInfo();
+</script>
+</body>
+</html>

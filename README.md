@@ -1,36 +1,87 @@
 # An Agentic AI Virtual Try-On System for Fashion E-commerce
 
-**AI 1010 project proposal — Honglin Chen**
+**AI 1010 semester final project · Honglin Chen**
 
-**Status:** Revised proposal and repository setup only. The prototype, API integration, privacy controls, and experiments described below are planned deliverables; they have not yet been implemented or verified. No experimental results are claimed.
+Upload a photo of a person and a photo of a top; the system generates a preview of that person wearing the
+top, and an evaluation harness measures how well it keeps the garment's details and the person's
+appearance, plus completion rate, time and cost. The original proposal is in
+[`docs/proposal.md`](docs/proposal.md).
 
-GitHub repository: https://github.com/NoahChengzfls/ai1010-virtual-try-on
+> **Status (2026-12-08):** prototype, failure handling, privacy controls and evaluation tooling are written
+> and pass 46 offline tests in mock mode. **They have not yet been run against the live Google API, and no
+> experimental results exist yet.** Results will be added under `results/` only after real runs.
 
-This project will develop and evaluate an AI virtual try-on prototype for fashion e-commerce. A user will upload a photo of a person and an image of a garment, and the system will generate a preview of that person wearing the selected item. The central question is how reliably the system can preserve clothing details and the person's appearance while producing a visually plausible result.
+## How it works
+- **Image model:** `gemini-3.1-flash-image` on Google Cloud Vertex AI.
+- **Video (demo extension, not evaluated):** `veo-3.1-fast-generate-001` turns a try-on result into a 4-second clip.
+- **Comparison:** `baseline` (one-sentence instruction) vs `improved_prompt` (detailed preservation
+  instruction). Same inputs, model, image size, seed and aspect ratio; only the instruction text differs.
+  `improved_preprocess` (garment crop + person padding) is ready as a second comparison if time allows.
+- Details: [`docs/spec.md`](docs/spec.md) · rubric: [`docs/rubric.md`](docs/rubric.md) ·
+  provider terms: [`docs/provider.md`](docs/provider.md) · test set: [`docs/test-set.md`](docs/test-set.md)
 
-The initial scope will focus on tops using clear, front-facing photos. The prototype will integrate an existing virtual try-on or image-generation model through a simple web interface. The main work will involve selecting a suitable model, connecting the inputs and outputs, handling failed requests, and developing a repeatable evaluation process.
+## Run it
 
-Evaluation will compare a basic generation workflow with an improved version using the same test inputs. Potential improvements include clearer input guidance, image preprocessing, or revised generation instructions. One change will be tested at a time, with the model version and other generation settings held constant where supported. A scoring guide defined before testing will assess garment color, pattern and shape preservation, consistency of the person's appearance, and visible image artifacts. The project will also record completion rate, processing time, and generation cost. Successful and unsuccessful outputs will both be retained in the restricted evaluation dataset for the retention period below, so conclusions reflect the full set of results.
+```bash
+pip install -r requirements.txt
+cp .env.example .env            # VTO_BACKEND=mock by default: no photo leaves the computer
+uvicorn app.server:app --host 127.0.0.1 --port 8000
+# open http://127.0.0.1:8000
+python -m pytest -q             # offline tests
+```
 
-An optional extension will explore automated quality checks that flag problems such as altered garment details or distorted body features. These checks will be compared with human assessments to determine whether they provide useful feedback. If time and resources allow, the workflow may use that feedback to make a limited retry. This extension will be omitted if it would reduce time available for the core prototype and evaluation.
+### Switch to the real model (Vertex AI)
+1. In Google Cloud: create or pick a project, enable billing, enable the **Vertex AI API**, and set a
+   **budget alert** (e.g. $10).
+2. Install the gcloud CLI and run `gcloud auth application-default login`.
+3. In `.env`: `VTO_BACKEND=vertex` and `GOOGLE_CLOUD_PROJECT=<your project id>`.
+4. Do one test with a non-identifying image first, then complete the "To verify" items in
+   [`docs/provider.md`](docs/provider.md) before uploading identifiable photos.
 
-Estimated timeline and weekly time commitment:
-I plan to devote approximately 14 hours during the submission week of December 8-11, 2026. This is a compressed, one-week implementation plan.
-- December 8 (3 hours): finalize the specification, choose the model/provider, verify API access and data-handling terms, prepare permitted test images, and freeze the evaluation rubric.
-- December 9 (4 hours): build the basic interface and generation workflow, handle failed requests, and record baseline results.
-- December 10 (4 hours): implement one focused improvement, repeat the evaluation on the same inputs, and compare quality, completion rate, time, and cost.
-- December 11 (3 hours): verify the prototype, document limitations and AI assistance, complete the report and demonstration, and submit by 11:59 p.m. Nashville time.
-The schedule prioritizes a small, documented test set and one defensible comparison. If model access or reliability is inadequate, I will document the blocker and reduce scope rather than claim unperformed tests.
+Estimated cost: about $0.07 per image and $0.32 per 4-second video. A 20-pair, 2-variant evaluation is
+about $3 (budget guard: `--max-cost`).
 
-Photo storage, access, and deletion:
-Testing will use my own images or images with documented permission or appropriate licenses. Permission must cover the intended processing; identifiable photos of other people will require explicit consent to external-model processing. Public availability alone will not be treated as permission. Image metadata such as location information will be removed before processing.
+## Evaluation workflow
 
-The prototype will run locally for the course demonstration. Uploaded photos will be processed in memory where possible; any temporary files will be removed when the request finishes or fails, with leftover temporary files cleared on startup. Evaluation images and outputs will be saved only in a separate access-restricted local folder on a password-protected device with disk encryption enabled and cloud synchronization disabled. Raw photos, identifiable outputs, consent records, and API keys will not be committed to GitHub. The repository will contain code, documentation, non-identifying result tables, and only examples explicitly cleared for public sharing.
+```bash
+# 1. put 15–20 pairs in private/eval/ (git-ignored), see docs/test-set.md
+python -m evaluation.run_eval --manifest private/eval/manifest.csv \
+    --variants baseline improved_prompt --max-cost 5
+# 2. hide which variant made which image
+python -m evaluation.make_blind_sheet private/eval/runs/<run_id>
+# 3. open private/eval/runs/<run_id>/blind/rating.html, score, Export CSV (ideally a 2nd rater too)
+# 4. un-blind and compare; writes non-identifying tables to results/<run_id>/
+python -m evaluation.analyze private/eval/runs/<run_id> \
+    --ratings private/eval/runs/<run_id>/blind/ratings_R1.csv
+```
 
-An external model will be accessed through its official authenticated API using a developer-controlled account. API keys will remain in server-side environment variables, never in browser code or GitHub. Only the selected images and necessary generation instructions will be sent to the named provider; the prototype will not give the provider access to the rest of the photo folder. Before the first external upload, the model/provider, access requirements, usage cost, training-use settings, retention period, and available deletion controls will be documented in the README and disclosed in the interface. Model selection and API access are not yet confirmed. Until those checks are complete, external testing will use only appropriately licensed, non-identifying samples. If the provider's terms do not support the planned handling of identifiable photos, those photos will not be uploaded.
+Every request is logged, including failures, so completion rates reflect all results.
 
-Users will be able to clear the current session's inputs and outputs. Separately retained evaluation photos and generated images will be deleted within 30 days after final submission, or earlier upon a participant's request, including project-controlled temporary copies and backups, if any. Non-identifying scores, settings, timing, cost, and failure notes may remain as evaluation evidence. Deletion from the local application does not guarantee deletion from a provider's systems; any provider-side copies will be subject to its verified retention policy and available deletion requests. These limits will be stated before upload.
+## Privacy controls
+- EXIF/GPS and all other metadata are removed before anything is sent.
+- The web app processes photos in memory, writes nothing to disk, keeps no session state, and requires a
+  consent tick; **Clear** removes inputs and outputs from the page.
+- API credentials stay in server-side environment variables; `.env`, photos, outputs, consent records and
+  `private/` are git-ignored.
+- The page states which provider receives the photos, its training/retention terms and the cost before upload.
+- Evaluation photos are deleted by 2027-01-10. Deleting locally does not delete Google's copies.
 
-Expected deliverables include a working prototype, a written specification, a documented test set, a comparison of the baseline and improved workflows, and a final report explaining what worked, what failed, and what should be improved next. GitHub issues, commits, and experiment records will document development decisions and the use of AI coding assistants. Any existing PerFit components and contributions from others will be clearly distinguished from new work completed for the course.
+## Repository layout
+```
+vto/            core: sanitising, preprocessing, prompts, providers (Gemini, Veo, mock), pipeline
+app/            FastAPI server + single-page UI
+evaluation/     run_eval, make_blind_sheet, analyze
+docs/           proposal, spec, rubric, provider disclosure, test set, AI-assistance log
+tests/          offline tests (no network)
+```
 
-The prototype is intended to visualize appearance; its evaluation will not establish physical fit, sizing accuracy, or an effect on return rates.
+## Plan (from the project-board submission)
+| Day | Planned | Status |
+|---|---|---|
+| Dec 8 | spec, provider, API access & terms, test images, freeze rubric | spec ✓ provider ✓ terms ✓ (2 items to verify) · API access, test images, rubric freeze: **to do** |
+| Dec 9 | interface + workflow, failure handling, baseline results | code ✓ · baseline run: to do |
+| Dec 10 | one improvement, same inputs, compare | code ✓ · run + rating: to do |
+| Dec 11 | verify, limitations, AI-assistance log, report, demo; submit 11:59 p.m. CT | to do |
+
+The prototype visualises appearance only; it does not establish fit, sizing accuracy or an effect on
+return rates. AI assistance is logged in [`docs/ai-assistance.md`](docs/ai-assistance.md).

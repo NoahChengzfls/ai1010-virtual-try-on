@@ -1,0 +1,61 @@
+# Model provider disclosure
+
+The proposal commits to documenting the provider, access, cost, training use, retention and deletion
+**before the first external upload**. Facts below come from Google's public pages, read on 2026-12-08.
+Anything marked **To verify** must be checked in the actual Google Cloud account before uploading
+identifiable photos.
+
+## What is used
+
+| | Image try-on | Video (demo extension only) |
+|---|---|---|
+| Model | `gemini-3.1-flash-image` (Nano Banana 2) | `veo-3.1-fast-generate-001` |
+| Service | Google Cloud **Vertex AI** (`VTO_BACKEND=vertex`) | Vertex AI only |
+| Endpoint | `…/publishers/google/models/gemini-3.1-flash-image:generateContent` (location `global`) | `…/veo-3.1-fast-generate-001:predictLongRunning` + `:fetchPredictOperation` (location `us-central1`) |
+| What is sent | the sanitised person photo, the sanitised garment photo, the text instruction | the generated try-on image and a text prompt |
+| Settings held fixed | 1K output, seed 42, aspect ratio from the person photo | 4 s, 720p, no audio, 9:16 or 16:9 |
+| Published price | $0.067 per 1K output image + $0.50 per 1M input tokens | $0.08 per second (720p, video only) → $0.32 per clip |
+| Launch stage | listed on the Gemini image-generation page as the general-purpose model | GA, released 2025-11-17, retirement "May 4, 2027 or later" |
+
+Why Vertex rather than an AI Studio key: Google's notes say `-001` Veo model IDs are not served on the Gemini
+Developer API and the Veo 3.1 previews there were shut down on 2026-10-22, so the requested video model
+needs Vertex. Using Vertex for both keeps one account and one bill. The code also supports
+`VTO_BACKEND=gemini_api` for images only.
+
+## Access
+- A Google Cloud project with billing enabled and the Vertex AI API turned on.
+- Authentication on the server only: `gcloud auth application-default login` (or a `VERTEX_API_KEY` in
+  `.env`). Credentials never reach the browser or GitHub (`.env` is git-ignored).
+- The Gemini API terms require users to be 18 or older.
+
+## Training use, retention, deletion
+- **Paid Gemini API** (terms page): Google does not use prompts (including uploaded images) or responses to
+  improve its products; it logs them for a limited, unstated period only to detect Prohibited Use Policy
+  violations; data may be stored transiently or cached in any country. The image-generation pricing table
+  confirms "Used to improve our products: No" for the paid tier. Gemini image models have no free tier.
+- **Vertex AI**: covered by the Google Cloud terms and Data Processing Addendum. **To verify** in the Cloud
+  console / docs: the abuse-monitoring log retention period, and whether the project should request
+  zero data retention for prompt logging.
+- **This app**: processes photos in memory, writes nothing to disk, keeps no session state. Clear in the
+  page removes everything the app holds. Evaluation images are stored only in `private/` (git-ignored) and
+  are deleted by **2027-01-10** (30 days after submission).
+- **Deleting here does not delete Google's copies.** Provider-side copies follow Google's retention above.
+- All generated images and videos carry an invisible **SynthID** watermark.
+
+## Decision
+Identifiable photos are uploaded only after the "To verify" items are checked and recorded here.
+Until then, use only non-identifying samples (e.g. your own photo with the face cropped out, or licensed
+stock images). Record the date and what was checked:
+
+| Date | Checked by | Item | Result |
+|---|---|---|---|
+| | | Vertex AI abuse-logging retention | |
+| | | Billing budget alert set | |
+
+## Sources
+- Gemini API pricing: https://ai.google.dev/gemini-api/docs/pricing
+- Gemini API terms: https://ai.google.dev/gemini-api/terms
+- Nano Banana image generation: https://ai.google.dev/gemini-api/docs/image-generation
+- Vertex AI pricing (Veo 3.1 Fast, Gemini 3.1 Flash Image): https://cloud.google.com/vertex-ai/generative-ai/pricing
+- Veo 3.1 model card: https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/veo/3-1-generate
+- Veo image-to-video: https://docs.cloud.google.com/vertex-ai/generative-ai/docs/video/generate-videos-from-an-image

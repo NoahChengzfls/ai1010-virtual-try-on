@@ -1,0 +1,4 @@
+pair_id,person_file,garment_file,notes
+T01,inputs/person_01.jpg,inputs/garment_01.jpg,plain white tee; indoor light
+T02,inputs/person_01.jpg,inputs/garment_02.jpg,navy/white stripes
+T03,inputs/person_02.jpg,inputs/garment_03.jpg,front logo with text
