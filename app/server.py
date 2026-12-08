@@ -77,7 +77,8 @@ def disclosure() -> dict:
     where = "Google Cloud Vertex AI" if settings.backend == "vertex" else "Google Gemini API (paid tier)"
     retention = (
         "Google may retain flagged prompts for abuse review for up to 90 days. Supported models also "
-        "cache data for up to 24 hours by default; this project's cache settings and logging exemption are unverified. "
+        "cache data for up to 24 hours by default; this course project's cache configuration is DURABLE, "
+        "and no abuse-logging exemption has been verified. "
         if settings.backend == "vertex" else
         "Google retains paid-API prompts and outputs for a limited period to detect abuse. "
     )

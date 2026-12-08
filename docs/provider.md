@@ -38,8 +38,9 @@ needs Vertex. Using Vertex for both keeps one account and one bill. The code als
   allows flagged prompts to be retained for abuse review for **up to 90 days**, including review by
   authorized staff. No account-specific logging exemption has been verified for this course project.
 - **Caching**: supported Gemini models cache data by default for up to 24 hours. With a global endpoint,
-  requests and cached data can be served from any region. The project's actual cache configuration has
-  **not yet been checked**; this project does not claim zero retention or US-only processing.
+  requests and cached data can be served from any region. A successful project `cacheConfig` read on
+  2026-12-08 returned `retentionType: DURABLE` without `disableCache`, consistent with the enabled default.
+  No cache-setting change was made. This project does not claim zero retention or US-only processing.
 - No grounding, Interactions API storage, explicit cache creation or request-response logging is
   requested by this code. Project-level settings can still affect provider retention.
 - **This app**: processes photos in memory, writes nothing to disk, keeps no session state. Clear in the
@@ -58,8 +59,9 @@ Record the date and what was checked:
 |---|---|---|---|
 | 2026-12-08 | Codex, official Google docs | Published abuse-logging policy | Up to 90 days for flagged prompts; account exemption unverified |
 | 2026-12-08 | Codex, Cloud console | Agent Platform API | Enabled; account remains on free trial |
-| 2026-12-08 | Codex | Course testing budget | US$5 total authorized; no live call yet; no Cloud budget alert configured |
-| Pending | | Project cache configuration and logging exemption | Must be checked before identifiable uploads |
+| 2026-12-08 | Codex | Live object-only smoke checks | One image + one video succeeded; approx. $0.387 estimate; $0.60 reserved; no Cloud budget alert configured |
+| 2026-12-08 | Codex, authenticated API GET | Project cache configuration | DURABLE default; not disabled |
+| Pending | | Account-specific abuse-logging exemption | None verified; disclose the published retention policy before identifiable uploads |
 
 The evaluation runner reserves funds for every allowed attempt, including failed calls, and stops before
 starting a pair it cannot cover. This is a conservative local estimate, **not a Cloud billing hard cap**.

@@ -8,9 +8,9 @@ appearance, plus completion rate, time and cost. The original proposal is in
 [`docs/proposal.md`](docs/proposal.md).
 
 > **Status (2026-12-08):** prototype, failure handling, privacy controls and evaluation tooling are written
-> and pass 60 offline tests on Windows. The Cloud model API is enabled; local authentication is pending.
-> **They have not yet been run against the live Google API, and no
-> experimental results exist yet.** Results will be added under `results/` only after real runs.
+> and pass 60 offline tests on Windows. Live object-only image and video smoke checks both succeeded.
+> See [`results/smoke-20261208`](results/smoke-20261208) for measured latency and estimated cost.
+> **Try-on quality experiments and human ratings are still pending; smoke checks are not quality evidence.**
 
 ## How it works
 - **Image model:** `gemini-3.1-flash-image` on Google Cloud Vertex AI.
