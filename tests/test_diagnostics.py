@@ -241,3 +241,91 @@ def test_error_body_that_is_a_bare_string_behaves_exactly_as_before(tmp_path):
             c.post(c.image_url(), {"contents": []})
         outcomes.append("AttributeError")
     assert outcomes == ["AttributeError"] * 2
+
+
+# ---- review additions: real transport trace, hostile-data fuzz, file permissions ------------------------
+import os
+import random
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+
+class _Keepalive(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def do_GET(self):
+        body = b'{"ok": true}'
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a):
+        pass
+
+
+def test_trace_hook_on_a_real_connection_sees_new_then_reused_connection():
+    server = HTTPServer(("127.0.0.1", 0), _Keepalive)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        with httpx.Client(trust_env=False) as http:
+            first, second = diagnostics.TraceTimer(), diagnostics.TraceTimer()
+            assert http.get(url, extensions={"trace": first}).status_code == 200
+            assert http.get(url, extensions={"trace": second}).status_code == 200
+        assert first.new_connection is True and first.ttfb_s is not None
+        assert second.new_connection is False and second.ttfb_s is not None
+    finally:
+        server.shutdown()
+
+
+CANARY = "ZZ canary_SECRET 0xDEADBEEF"  # contains a space and mixed case, so it can never pass a validator
+
+
+def _hostile(rng, depth=0):
+    kinds = ["str", "int", "none", "list", "dict", "bool", "float"]
+    kind = rng.choice(kinds if depth < 3 else ["str", "int", "none"])
+    if kind == "str":
+        return rng.choice([CANARY, "OK_REASON", "x" * rng.randint(0, 400), "a.b.c", "", f"{CANARY}\n{CANARY}"])
+    if kind == "int":
+        return rng.choice([0, 403, -1, 10 ** 12])
+    if kind == "list":
+        return [_hostile(rng, depth + 1) for _ in range(rng.randint(0, 12))]
+    if kind == "dict":
+        keys = ["message", "status", "code", "details", "metadata", "reason", "domain", "@type", "service",
+                "location", "consumer", CANARY, "x-goog-" + CANARY]
+        return {rng.choice(keys): _hostile(rng, depth + 1) for _ in range(rng.randint(0, 8))}
+    if kind == "bool":
+        return rng.random() < 0.5
+    if kind == "float":
+        return 1e308
+    return None
+
+
+def test_fuzz_hostile_error_bodies_and_headers_never_leak_free_text(tmp_path):
+    rng = random.Random(20261209)
+    st = settings(tmp_path)
+    for i in range(300):
+        body = {"error": {"code": 403, "status": "PERMISSION_DENIED", "message": CANARY * rng.randint(0, 3),
+                          "details": [_hostile(rng) for _ in range(rng.randint(0, 6))]}} if i % 3 else _hostile(rng)
+        headers = {"x-goog-request-id": CANARY, "date": CANARY, "retry-after": CANARY, "x-goog-" + CANARY.split()[0]: "v"}
+        try:
+            resp = httpx.Response(rng.choice([400, 401, 403, 429, 500]), json=body, headers=headers)
+        except (TypeError, ValueError):
+            continue
+        c = client(lambda r, resp=resp: resp, st)
+        try:
+            c.post(c.image_url(), {"contents": []})
+        except (TryOnError, AttributeError):  # AttributeError is the pre-existing bare-string parsing bug
+            pass
+    text = raw(tmp_path)
+    assert "canary" not in text.lower() and "DEADBEEF" not in text
+    assert len(text.splitlines()) > 150  # the fuzz really exercised the writer
+    assert all(json.loads(line) for line in text.splitlines())
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permission bits")
+def test_log_file_is_owner_only(tmp_path):
+    run_denied(tmp_path, error_response())
+    assert (tmp_path / "diag.jsonl").stat().st_mode & 0o077 == 0
