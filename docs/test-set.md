@@ -2,15 +2,31 @@
 
 Target: **15–20 person/garment pairs**, fixed before the first run and identical for every variant.
 
+**Pre-run adjustment (2026-12-08):** prepare **10 pairs** for the first controlled experiment,
+with baseline and improved-prompt outputs for each pair (20 requests). Use one attempt per output
+and a $4 run reservation, after the $0.60 smoke-test reservation. Keep $0.40 unallocated within the
+$5 total allowance. This smaller sample limits generalization; report actual completion and person
+diversity separately. The rubric stays unchanged.
+
+The received archive contains 44 product images, 10 unverified model reference cards, 20 existing
+renders and 20 existing videos. Ten tops have been sanitized locally. Existing outputs are reference
+assets only, never experimental results. The owner selected real-person inputs, but the reference
+cards' provenance is unresolved; the final person/garment manifest is not yet frozen. If a reference
+card is used after confirmation, pair it with a different garment from the one already worn, and
+document source-clothing occlusion as a limitation. Generated cards must be labeled synthetic.
+
 ## Where it lives
 ```
-private/eval/                 # git-ignored; local only, encrypted disk, no cloud sync
+private/eval/                 # git-ignored; local working copies
   manifest.csv                # pair_id, person_file, garment_file, notes
   inputs/                     # the photos
   consent/                    # signed consent notes (if any other person appears)
   runs/<run_id>/              # outputs + results.csv, created by run_eval
 ```
 Copy `evaluation/manifest.example.csv` to `private/eval/manifest.csv` to start.
+Disk encryption and OS/cloud backup exclusions have not been verified; git-ignore alone does not
+provide encryption or prevent synchronization. The user-supplied original attachment is separate
+from these working copies and is not removed by the project's local cleanup.
 
 ## What to include
 Aim for variety the model will actually find hard, and write it in the `notes` column:
@@ -29,5 +45,6 @@ For each pair: pair_id, garment type, difficulty notes, source category (own / c
 No faces, names or file paths are published.
 
 ## Deletion
-Delete `private/eval/` (inputs, outputs, consent notes and any backups) by **2027-01-10**, or earlier on a
+Delete project working copies under `private/eval/` and `private/incoming/` (inputs, outputs,
+consent notes and any project-controlled backups) by **2027-01-10**, or earlier on a
 participant's request. Keep only `results/` tables (scores, timing, cost, failure kinds).

@@ -12,6 +12,10 @@
 - Real object-only image call: 1024 x 1024 PNG returned in 20.3 seconds, 44 input tokens.
 - Real object-only video call: an MP4 returned in 38.2 seconds (requested 4 seconds, 720p, no audio).
 - Actual project cache configuration read successfully: DURABLE default; caching is not disabled.
+- Supplied archive inspected locally: 94 files, including 44 product images, 10 model reference cards,
+  20 existing renders and 20 existing videos. All 74 still images passed decoding checks.
+- Ten upper-body garments prepared locally with metadata removed. Existing renders and videos are
+  excluded from new experimental results. No archive images have been sent to the model.
 
 ## Budget ledger
 
@@ -31,11 +35,14 @@ The limit applies to a single run; subtract earlier reservations before launchin
 
 ## Remaining work
 
-1. Confirm the dataset source: synthetic people or consented adult photos. The image-source question
-   is pending. Do not treat object-only smoke checks as a try-on test set.
+1. The owner selected self/consented real-person photos. The supplied archive has model reference
+   cards but no separately identified original person photos; whether those cards are original photos
+   or generated images is still pending. Do not classify them as real-person inputs without confirmation.
 2. Before identifiable uploads, disclose enabled caching and published abuse-log retention; no exemption
    or zero-retention claim is made. Confirm that subjects consent to this external processing.
-3. Assemble the test set, record provenance and freeze its manifest before comparison.
+3. Complete person-source provenance, then freeze the manifest. Ten garments are ready; the first run
+   is capped at 10 pairs / 20 image requests with one attempt each and a $4 reservation. This is a
+   reduction from the original 15-20-pair target, decided before generation to fit the shared budget.
 4. Run the same selected pairs through both variants; report any budget stop and achieved sample size.
 5. Obtain human blind ratings, analyze, write limitations and record the demo. Do not replace human
    ratings with generated scores or count offline placeholders as results.
