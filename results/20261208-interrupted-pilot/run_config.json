@@ -1,0 +1,24 @@
+{
+  "run_id": "20261209T002431914489Z_vertex",
+  "git_commit": "00065a0",
+  "backend": "vertex",
+  "image_model": "gemini-3.1-flash-image",
+  "image_size": "1K",
+  "seed": 42,
+  "max_attempts": 1,
+  "variants": {
+    "baseline": {
+      "name": "baseline",
+      "prompt_version": "baseline-v1",
+      "preprocess": false,
+      "description": "Short instruction, photos as uploaded."
+    },
+    "improved_prompt": {
+      "name": "improved_prompt",
+      "prompt_version": "detailed-v1",
+      "preprocess": false,
+      "description": "Detailed preservation instruction, photos as uploaded."
+    }
+  },
+  "n_pairs": 10
+}

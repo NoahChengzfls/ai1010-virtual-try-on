@@ -7,8 +7,10 @@ or from Application Default Credentials and never sent to the browser.
 from __future__ import annotations
 
 import os
+import re
 import threading
 from typing import Callable
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -128,13 +130,23 @@ class GoogleClient:
         return headers
 
     def post(self, url: str, body: dict, timeout: float | None = None) -> dict:
+        # Validate before obtaining credentials or transmitting any photo bytes.
+        target = urlsplit(url)
+        host = target.hostname or ""
+        approved = host in {"aiplatform.googleapis.com", "generativelanguage.googleapis.com"} or bool(
+            re.fullmatch(r"[a-z0-9-]+-aiplatform\.googleapis\.com", host))
+        if not (target.scheme == "https" and approved and target.port in (None, 443)
+                and target.username is None and target.password is None):
+            raise TryOnError("config", "Photo requests require an approved Google HTTPS endpoint")
         try:
             resp = self.http.post(url, json=body, headers=self._headers(),
-                                  timeout=timeout or self.settings.timeout_s)
+                                  timeout=timeout or self.settings.timeout_s, follow_redirects=False)
         except httpx.TimeoutException as exc:
             raise TryOnError("timeout", str(exc) or "request timed out") from exc
         except httpx.TransportError as exc:
             raise TryOnError("network", str(exc)) from exc
+        if 300 <= resp.status_code < 400:
+            raise TryOnError("config", "Provider redirect refused; photos and credentials were not forwarded")
         try:
             payload = resp.json()
         except ValueError:

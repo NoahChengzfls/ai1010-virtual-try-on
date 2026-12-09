@@ -1,0 +1,12 @@
+{
+  "initial_public_commit": "00065a0a4ba5d1f29dbe6f5d724f362da0b7b98d",
+  "continuation_local_commit": "b6d779f",
+  "continuation_sha256": {
+    "vto/google_api.py": "7c91cbb7a8fd6bde0219859b9c0e770d10123575adac30c86e243ded0aa28bed",
+    "vto/pipeline.py": "37eb3366cbcdc001fd0fde0bf2c997e2669b5cf6b17cc857351426a951e84602",
+    "vto/prompts.py": "97d0ce562224121c2af22f6687b4e280da26c8bb08bf08360c45f6542f6adbfd",
+    "vto/images.py": "bd94123bbac20f9beda14f3dd83d24a37799b2375a8ef4df94150eb47940ad7d",
+    "vto/providers/gemini_image.py": "5681185f714009a621a6723d7d3414f874604a7b61dda01b297bd7577f2b7127",
+    "evaluation/resume_eval.py": "b50def4fe5a5413fb0eeb2607c575dee77cf13d9d94d00b5ab1525786189e463"
+  }
+}

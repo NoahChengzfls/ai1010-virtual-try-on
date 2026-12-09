@@ -7,10 +7,11 @@ top, and an evaluation harness measures how well it keeps the garment's details 
 appearance, plus completion rate, time and cost. The original proposal is in
 [`docs/proposal.md`](docs/proposal.md).
 
-> **Status (2026-12-08):** prototype, failure handling, privacy controls and evaluation tooling are written
-> and pass 60 offline tests on Windows. Live object-only image and video smoke checks both succeeded.
-> See [`results/smoke-20261208`](results/smoke-20261208) for measured latency and estimated cost.
-> **Try-on quality experiments and human ratings are still pending; smoke checks are not quality evidence.**
+> **Status (2026-12-08):** prototype and evaluation tooling validated with 68 offline checks.
+> Real-person pilot: **11 saved images / 20 planned requests**, 8 provider access errors and 1 unknown
+> outcome after interruption. Three garments have both prompt variants. Total testing reservations:
+> **$4.60 / $5**. See [`results/20261208-real-person`](results/20261208-real-person).
+> **Human blind ratings are pending; no prompt-quality winner is claimed.**
 
 ## How it works
 - **Image model:** `gemini-3.1-flash-image` on Google Cloud Vertex AI.

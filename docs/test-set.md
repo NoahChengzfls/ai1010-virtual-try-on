@@ -11,9 +11,14 @@ diversity separately. The rubric stays unchanged.
 The received archive contains 44 product images, 10 unverified model reference cards, 20 existing
 renders and 20 existing videos. Ten tops have been sanitized locally. Existing outputs are reference
 assets only, never experimental results. The owner selected real-person inputs, but the reference
-cards' provenance is unresolved; the final person/garment manifest is not yet frozen. If a reference
-card is used after confirmation, pair it with a different garment from the one already worn, and
-document source-clothing occlusion as a limitation. Generated cards must be labeled synthetic.
+cards are excluded at the owner's instruction. The owner supplied original personal photos after
+the external-processing disclosure. The final manifest uses one fixed frontal photo of one adult
+participant across all 10 garments and both variants. Other poses are not part of this experiment.
+The manifest was frozen before generation; SHA-256:
+`10861a73feec5438743a0e779ee507911a0fe67404204a27a694f19cae8762c1`.
+Ten garments on one participant do not represent ten independent participants. Results cannot establish
+general performance across people or poses. No garment dimensions or ground-truth worn photographs are
+available, so the test evaluates visual rendering, not size recommendation, physical fit or measurement.
 
 ## Where it lives
 ```

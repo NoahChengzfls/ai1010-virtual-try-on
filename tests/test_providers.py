@@ -133,6 +133,32 @@ def test_missing_project_is_config_error():
     assert e.value.kind == "config"
 
 
+@pytest.mark.parametrize("url", [
+    "https://example.com/upload", "http://aiplatform.googleapis.com/v1",
+    "https://aiplatform.googleapis.com.example.com/v1",
+    "https://aiplatform.googleapis.com:444/v1", "https://user@aiplatform.googleapis.com/v1",
+])
+def test_unapproved_destination_rejected_before_auth_or_upload(url):
+    def unexpected(*args, **kwargs):
+        pytest.fail("No credentials or photo request should be produced")
+    client = GoogleClient(VERTEX, http=httpx.Client(transport=httpx.MockTransport(unexpected)),
+                          token_provider=unexpected)
+    with pytest.raises(TryOnError, match="approved Google"):
+        client.post(url, {"photo": "private"})
+
+
+def test_provider_redirect_does_not_forward_photo_or_token():
+    seen = []
+    def handler(request):
+        seen.append(str(request.url))
+        return httpx.Response(307, headers={"Location": "https://example.com/upload"})
+    client = GoogleClient(VERTEX, http=httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True),
+                          token_provider=lambda: "tok")
+    with pytest.raises(TryOnError, match="redirect refused"):
+        client.post(client.image_url(), {"photo": "private"})
+    assert seen == [client.image_url()]
+
+
 # ---------------- Veo ----------------
 def test_veo_submit_poll_and_decode():
     calls = []
