@@ -1,0 +1,14 @@
+{
+  "planned_requests": 20,
+  "saved_images": 11,
+  "failures": {
+    "interrupted_unknown": 1,
+    "auth": 8
+  },
+  "paired_garments": 3,
+  "course_reserved_usd": 4.6,
+  "saved_response_estimate_usd": 1.136962,
+  "html_bytes": 26721900,
+  "review_images": 33,
+  "review_score_choices": 55
+}

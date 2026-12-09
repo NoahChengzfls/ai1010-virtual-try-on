@@ -46,18 +46,31 @@ def weighted_kappa(a: np.ndarray, b: np.ndarray, levels: int = 5) -> float:
 def load_ratings(paths: list[Path], key: pd.DataFrame) -> pd.DataFrame:
     frames = [pd.read_csv(p, dtype={"blind_id": str, "rater": str}) for p in paths]
     ratings = pd.concat(frames, ignore_index=True)
+    required = {"blind_id", "rater", *CRIT, "usable"}
+    if not required.issubset(ratings.columns) or ratings.empty:
+        raise ValueError("Ratings require blind_id, rater, every criterion and usable")
+    if key.blind_id.duplicated().any():
+        raise ValueError("Blind key contains duplicate IDs")
+    if ratings[["blind_id", "rater"]].isna().any().any() or (ratings.rater.str.strip() == "").any():
+        raise ValueError("Every rating needs an ID and a nonempty rater")
+    if ratings.duplicated(["blind_id", "rater"]).any():
+        raise ValueError("Duplicate rating for the same output and rater")
+    if not set(ratings.blind_id).issubset(set(key.blind_id)):
+        raise ValueError("Ratings contain unknown blind IDs")
     for c in CRIT + ["usable"]:
-        ratings[c] = pd.to_numeric(ratings[c], errors="coerce")
-    missing = set(key.blind_id) - set(ratings.blind_id)
-    if missing:
-        print(f"warning: {len(missing)} outputs have no rating: {sorted(missing)[:10]}")
-    return ratings.merge(key, on="blind_id", how="inner")
+        ratings[c] = pd.to_numeric(ratings[c], errors="raise")
+        allowed = [0, 1] if c == "usable" else [1, 2, 3, 4, 5]
+        if not ratings[c].isin(allowed).all():
+            raise ValueError(f"Invalid or missing score in {c}; expected {allowed}")
+    for rater, group in ratings.groupby("rater"):
+        if set(group.blind_id) != set(key.blind_id):
+            raise ValueError(f"Incomplete ratings for {rater}; finish all successful outputs before analysis")
+    return ratings.merge(key, on="blind_id", how="inner", validate="many_to_one")
 
 
 def analyze(run_dir: Path, rating_paths: list[Path], variants: list[str] | None = None) -> dict:
     results = pd.read_csv(run_dir / "results.csv", dtype={"pair_id": str})
     results["ok"] = results["ok"].astype(str) == "True"
-    key = pd.read_csv(run_dir / "blind" / "key.csv", dtype={"pair_id": str})
     variants = variants or list(dict.fromkeys(results["variant"]))
 
     ops = (results.groupby("variant")
@@ -73,6 +86,10 @@ def analyze(run_dir: Path, rating_paths: list[Path], variants: list[str] | None 
     if not rating_paths:
         return out
 
+    key = pd.read_csv(run_dir / "blind" / "key.csv", dtype={"pair_id": str, "blind_id": str})
+    actual = set(map(tuple, results.loc[results.ok, ["pair_id", "variant"]].to_numpy()))
+    if set(map(tuple, key[["pair_id", "variant"]].to_numpy())) != actual:
+        raise ValueError("Blind key does not match successful outputs in this run")
     rated = load_ratings(rating_paths, key)
     # average raters per output, then compare per pair
     per_output = rated.groupby(["pair_id", "variant"])[CRIT + ["usable"]].mean().reset_index()
@@ -85,7 +102,8 @@ def analyze(run_dir: Path, rating_paths: list[Path], variants: list[str] | None 
 
     if len(variants) == 2:
         a, b = variants
-        wide = per_output.pivot(index="pair_id", columns="variant", values=CRIT).dropna()
+        columns = pd.MultiIndex.from_product([CRIT, [a, b]])
+        wide = per_output.pivot(index="pair_id", columns="variant", values=CRIT).reindex(columns=columns).dropna()
         rows = []
         for c in CRIT:
             diff = wide[(c, b)] - wide[(c, a)]
@@ -142,6 +160,14 @@ def write_report(out: dict, run_dir: Path, dest: Path) -> Path:
             "## Inter-rater agreement\n", _md(out["kappa"], index=False),
             "_Small test set: treat p-values as descriptive. Failed generations are excluded from quality "
             "means but counted in completion and usable rates._\n"]
+    if config.get("backend") == "mock":
+        text.insert(1, "**OFFLINE MOCK CHECK ONLY: these are not model-quality results.**\n")
+    status_path = run_dir / "run_status.json"
+    if status_path.exists():
+        status = json.loads(status_path.read_text())
+        text.insert(2, f"Run status: **{status['state']}**, {status['recorded_requests']}/{status['planned_requests']} "
+                    f"requests recorded. Budget reserved: ${status['budget_reserved_usd']:.2f}. "
+                    "Costs estimate successful responses only; billing for failed/retried calls may differ.\n")
     path = dest / "summary.md"
     path.write_text("\n".join(text), encoding="utf-8")
     return path

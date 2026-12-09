@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-08",
+  "purpose": "Object-only access and generation smoke check, not try-on quality evaluation",
+  "backend": "vertex",
+  "model": "gemini-3.1-flash-image",
+  "location": "global",
+  "state": "success",
+  "generation_submissions": 1,
+  "automatic_retries": 0,
+  "latency_s": 20.3,
+  "input_tokens": 44,
+  "dimensions": [
+    1024,
+    1024
+  ],
+  "sha256": "82143ae5a45e57acdba11b1a4425f21882585e9db589e7bf3d2ee3c622730489",
+  "estimated_usd": 0.067022,
+  "reserved_usd": 0.2,
+  "billing_note": "Estimate from configured published rates, not a verified invoice; output text/thinking tokens were not retained by the original smoke script.",
+  "project_cache_setting_observed": "DURABLE; disableCache was not present in successful GET response"
+}

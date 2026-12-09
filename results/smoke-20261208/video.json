@@ -1,0 +1,22 @@
+{
+  "kind": "object_only_video_smoke",
+  "model": "veo-3.1-fast-generate-001",
+  "seconds": 4,
+  "resolution": "720p",
+  "audio": false,
+  "generation_submissions": 1,
+  "reserved_usd": 0.4,
+  "input_sha256": "82143ae5a45e57acdba11b1a4425f21882585e9db589e7bf3d2ee3c622730489",
+  "state": "success",
+  "latency_s": 38.2,
+  "bytes": 485119,
+  "output_sha256": "103ede2e7ab3e6b0c1868e4f0feaba6df3520d054aba1859f1724dbf86759f0b",
+  "estimated_usd": 0.32,
+  "container_duration_s": 4.0,
+  "video_dimensions": [
+    1280,
+    720
+  ],
+  "date": "2026-12-08",
+  "purpose": "Object-only connectivity smoke check, not try-on quality evaluation"
+}
