@@ -1,10 +1,26 @@
 # Intermittent Google 403 — offline diagnosis (2026-12-09)
 
 Scope: read-only. No generation, upgrade, region/network/permission change, private photo or credential was
-touched. Sources: this repo at commit 44fce6a, `results/20261208-real-person/`, and Google pages that could
-be read. `docs.cloud.google.com` and `firebase.google.com` were blocked in the analysis environment, so the
-Free Trial rule below rests on the owner's quotation of the official pages plus a search summary of
-`free-cloud-features`, not on a page I read myself. Re-read both pages before relying on exact wording.
+touched. Sources: this repo at commit 44fce6a, `results/20261208-real-person/`, and the Google pages below, read
+on 2026-12-09.
+
+## Official statements read directly (2026-12-09)
+- Free Trial features page (`docs.cloud.google.com/free/docs/free-cloud-features`, last updated 2026-12-04):
+  "The $300 credit can't pay for Gemini platform (formerly known as Gemini Enterprise Agent Platform, Vertex AI)
+  services if you sign up for a free trial or upgrade to a paid account on or after November 16, 2026." It adds
+  that the credit cannot pay for Gemini API in AI Studio, and that a non-billable Free Trial account cannot request
+  quota increases.
+- Firebase AI Logic FAQ, "Changes to using $300 Free Trial credits for the Agent Platform Gemini API (as of
+  November 16, 2026)": a trial created on or after 2026-11-16 cannot use credits; a trial created before it can
+  still use them while it stays a Free Trial; created and upgraded before 2026-11-16 can still use them; created
+  before but upgraded on or after 2026-11-16 can no longer use them.
+- Model card for `gemini-3.1-flash-image` (last updated 2026-12-09): launch stage GA, release 2026-05-28,
+  retirement 2027-05-28 or later; availability global, multi-region us and eu; Standard PayGo on global.
+- Vertex API errors page: lists 403 PERMISSION_DENIED only as insufficient permission (enable APIs, check roles
+  and service agent). It says nothing about billing eligibility, ErrorInfo reasons or request-id headers, so the
+  billing wording of our 403 is not documented there, and `x-goog-request-id` remains unverified.
+- The 2026-11-16 pages explain why a Free Trial account may be refused. They do not say the refusal is
+  intermittent, and they do not say which serving path enforces it.
 
 ## Confirmed (from the repo and logs)
 - 11 of 20 slots succeeded; 8 returned `PERMISSION_DENIED` (kind `auth`); 1 is `interrupted_unknown`.
@@ -22,8 +38,8 @@ Free Trial rule below rests on the owner's quotation of the official pages plus 
 
 ## Most likely, not confirmed
 1. **Account/billing eligibility gate evaluated inconsistently.** The message names a paid billing account in a
-   supported region and the account is still a Free Trial. Since 2026-11-16 trial credits reportedly cannot pay
-   for Agent Platform Gemini calls for trials created (or upgraded) on or after that date.
+   supported region and the account is still a Free Trial. Since 2026-11-16 trial credits cannot pay
+   for Agent Platform Gemini calls for trials created (or upgraded) on or after that date (verified above).
    - If the trial opened on or after 2026-11-16 (for example 2026-12-08): a rule-based block would be
      deterministic, yet 11 image calls, the smoke image and the Veo call succeeded the same day. So either
      enforcement is not uniform across serving paths, or those successes were not covered by the rule. Treat this
@@ -42,8 +58,8 @@ Free Trial rule below rests on the owner's quotation of the official pages plus 
 - **IAM:** deterministic for one principal/project/model; same identity succeeded; message text is not an IAM
   denial. Low.
 - **Quota:** quota exhaustion is documented as 429 `RESOURCE_EXHAUSTED`, not this message. Low.
-- **Model lifecycle:** a missing or retired model gives 404, and the same model succeeded. The owner reports the
-  model card lists the model as GA on global/us/eu; I could not open it. Low.
+- **Model lifecycle:** a missing or retired model gives 404, and the same model succeeded. The model card lists
+  it as GA on global/us/eu (verified above). Low.
 - **Prompt, photo or garment content:** concordant-by-pair analysis above. Low.
 - **Code defect in the request path:** none found. Code only adds to the evidence gap.
 - **Microsoft telemetry approval:** a local approval interruption; no Google-side signal. It explains only the one
