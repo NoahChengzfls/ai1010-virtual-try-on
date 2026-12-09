@@ -9,11 +9,14 @@ from __future__ import annotations
 import os
 import re
 import threading
+import time
+from datetime import datetime, timezone
 from typing import Callable
 from urllib.parse import urlsplit
 
 import httpx
 
+from . import diagnostics
 from .config import Settings
 from .errors import TryOnError
 
@@ -93,6 +96,7 @@ class GoogleClient:
         self.settings = settings
         self.http = http or httpx.Client()
         self._token = token_provider or _AdcTokenProvider()
+        self.diag = diagnostics.DiagnosticLog(settings.diag_log)
 
     # ---- URLs ---------------------------------------------------------
     def _vertex_model_url(self, location: str, model: str, method: str) -> str:
@@ -138,22 +142,66 @@ class GoogleClient:
         if not (target.scheme == "https" and approved and target.port in (None, 443)
                 and target.username is None and target.password is None):
             raise TryOnError("config", "Photo requests require an approved Google HTTPS endpoint")
+        headers = self._headers()
+        diag_on = self.diag.enabled
+        started = datetime.now(timezone.utc) if diag_on else None
+        trace = diagnostics.TraceTimer() if diag_on else None
+        extra = {"extensions": {"trace": trace}} if diag_on else {}
+        t0 = time.perf_counter() if diag_on else 0.0
         try:
-            resp = self.http.post(url, json=body, headers=self._headers(),
-                                  timeout=timeout or self.settings.timeout_s, follow_redirects=False)
+            resp = self.http.post(url, json=body, headers=headers,
+                                  timeout=timeout or self.settings.timeout_s, follow_redirects=False, **extra)
         except httpx.TimeoutException as exc:
+            self._record(url, body, headers, started, t0, trace, outcome="timeout", exc=exc)
             raise TryOnError("timeout", str(exc) or "request timed out") from exc
         except httpx.TransportError as exc:
+            self._record(url, body, headers, started, t0, trace, outcome="network", exc=exc)
             raise TryOnError("network", str(exc)) from exc
         if 300 <= resp.status_code < 400:
+            self._record(url, body, headers, started, t0, trace, outcome="redirect_refused", resp=resp)
             raise TryOnError("config", "Provider redirect refused; photos and credentials were not forwarded")
         try:
             payload = resp.json()
         except ValueError:
             payload = {}
         if resp.status_code >= 400:
+            self._record(url, body, headers, started, t0, trace, outcome="http_error", resp=resp, payload=payload)
             err = payload.get("error", {}) if isinstance(payload, dict) else {}
             if isinstance(payload, list) and payload and isinstance(payload[0], dict):
                 err = payload[0].get("error", {})
             raise error_from_status(err.get("status"), resp.status_code, err.get("message", resp.text[:300]))
+        self._record(url, body, headers, started, t0, trace, outcome="ok", resp=resp)
         return payload
+
+    def _record(self, url, body, headers, started, t0, trace, outcome, resp=None, payload=None, exc=None) -> None:
+        """Write one privacy-safe diagnostic record. A no-op unless VTO_DIAG_LOG is set; never raises."""
+        if not self.diag.enabled:
+            return
+        try:
+            if self.settings.backend == "gemini_api" or self.settings.vertex_api_key:
+                mode = "api_key"
+            elif os.getenv("GOOGLE_ACCESS_TOKEN"):
+                mode = "access_token_env"
+            else:
+                mode = "adc"
+            creds = getattr(self._token, "_creds", None)
+            g = diagnostics._guard
+            record = {
+                "started_utc": started.isoformat(timespec="milliseconds"),
+                "elapsed_s": round(time.perf_counter() - t0, 3),
+                "outcome": outcome, "backend": self.settings.backend,
+                **(g(diagnostics.endpoint_facts, url, default={})),
+                **(g(diagnostics.request_facts, body, default={})),
+                **(g(diagnostics.auth_facts, mode, "x-goog-user-project" in headers, creds, default={})),
+                **(g(diagnostics.proxy_facts, default={})),
+                "new_connection": trace.new_connection, "tls_handshake": trace.tls_handshake, "ttfb_s": trace.ttfb_s,
+            }
+            if resp is not None:
+                record.update(g(diagnostics.response_facts, resp, default={}))
+            if outcome == "http_error":
+                record["error"] = g(diagnostics.error_facts, payload, resp.status_code, default=None)
+            if exc is not None:
+                record["exception_class"] = diagnostics._valid(type(exc).__name__, r"[A-Za-z_][A-Za-z0-9_]{0,60}")
+            self.diag.write(record)
+        except Exception:  # never let diagnostics change the request outcome
+            pass

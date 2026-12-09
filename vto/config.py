@@ -46,6 +46,7 @@ class Settings:
     price_video_per_second: float = 0.08
 
     max_upload_bytes: int = 15 * 1024 * 1024
+    diag_log: str | None = None  # JSONL path for privacy-safe Google API diagnostics; off by default
 
     @property
     def is_mock(self) -> bool:
@@ -73,4 +74,5 @@ def get_settings() -> Settings:
         price_image_output=float(_env("VTO_PRICE_IMAGE_OUTPUT", "0.067")),
         price_input_per_m_tokens=float(_env("VTO_PRICE_INPUT_PER_M_TOKENS", "0.50")),
         price_video_per_second=float(_env("VTO_PRICE_VIDEO_PER_SECOND", "0.08")),
+        diag_log=_env("VTO_DIAG_LOG"),
     )
